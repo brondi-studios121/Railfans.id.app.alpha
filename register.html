@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daftar - Railfans.id</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body { display:flex; justify-content:center; align-items:center; min-height:100vh; background:#f5f5f5; margin:0; padding:20px; }
+        .auth-container { background:white; padding:30px 25px; border-radius:16px; box-shadow:0 4px 20px rgba(0,0,0,0.1); width:100%; max-width:380px; }
+        .auth-container h1 { text-align:center; color:#cc5500; margin-bottom:8px; }
+        .auth-container p.sub { text-align:center; color:#888; margin-bottom:24px; font-size:14px; }
+        .auth-container label { font-weight:600; display:block; margin-bottom:4px; font-size:14px; }
+        .auth-container input { width:100%; padding:12px; border:1px solid #ddd; border-radius:10px; font-size:15px; margin-bottom:16px; outline:none; transition:0.2s; }
+        .auth-container input:focus { border-color:#cc5500; }
+        .auth-container button { width:100%; padding:12px; background:#cc5500; color:white; border:none; border-radius:10px; font-size:16px; font-weight:bold; cursor:pointer; transition:0.2s; }
+        .auth-container button:active { transform:scale(0.97); }
+        .auth-container .link { text-align:center; margin-top:16px; font-size:14px; color:#888; }
+        .auth-container .link a { color:#cc5500; text-decoration:none; font-weight:600; }
+        .auth-container .error { color:#e74c3c; font-size:13px; text-align:center; margin-top:8px; }
+        .auth-container .success { color:#2ecc71; font-size:13px; text-align:center; margin-top:8px; }
+        body.dark-theme .auth-container { background:#1e1e2e; color:#e0e0e0; }
+        body.dark-theme .auth-container input { background:#2a2a3e; color:#e0e0e0; border-color:#444; }
+        body.dark-theme .auth-container .sub { color:#aaa; }
+    </style>
+</head>
+<body>
+<div class="auth-container">
+    <h1>🚂 Railfans.id</h1>
+    <p class="sub">Buat akun baru</p>
+    <label>Nama Pengguna</label>
+    <input type="text" id="regName" placeholder="Nama kamu" autocomplete="username">
+    <label>Email</label>
+    <input type="email" id="regEmail" placeholder="email@contoh.com" autocomplete="email">
+    <label>Password</label>
+    <input type="password" id="regPassword" placeholder="Minimal 6 karakter" autocomplete="new-password">
+    <button id="registerBtn">Daftar</button>
+    <div id="regError" class="error"></div>
+    <div id="regSuccess" class="success"></div>
+    <div class="link">Sudah punya akun? <a href="login.html">Masuk di sini</a></div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const nameInput = document.getElementById('regName');
+        const emailInput = document.getElementById('regEmail');
+        const passwordInput = document.getElementById('regPassword');
+        const registerBtn = document.getElementById('registerBtn');
+        const errorEl = document.getElementById('regError');
+        const successEl = document.getElementById('regSuccess');
+
+        auth.onAuthStateChanged(user => {
+            if (user) window.location.href = 'index.html';
+        });
+
+        registerBtn.addEventListener('click', function() {
+            const name = nameInput.value.trim();
+            const email = emailInput.value.trim();
+            const password = passwordInput.value.trim();
+            errorEl.textContent = '';
+            successEl.textContent = '';
+            if (!name || !email || !password) { errorEl.textContent = '⚠️ Semua field harus diisi!'; return; }
+            if (password.length < 6) { errorEl.textContent = '⚠️ Password minimal 6 karakter!'; return; }
+            registerBtn.disabled = true;
+            registerBtn.textContent = '⏳ Memproses...';
+            auth.createUserWithEmailAndPassword(email, password)
+                .then(cred => {
+                    const user = cred.user;
+                    return db.collection('users').doc(user.uid).set({
+                        name: name,
+                        email: email,
+                        bio: '📷 Railfans | Pecinta kereta api',
+                        avatar: '🚂',
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                })
+                .then(() => {
+                    successEl.textContent = '✅ Pendaftaran berhasil! Mengalihkan...';
+                    setTimeout(() => { window.location.href = 'index.html'; }, 1500);
+                })
+                .catch(err => {
+                    let msg = '❌ Gagal daftar: ';
+                    if (err.code === 'auth/email-already-in-use') msg += 'Email sudah terdaftar.';
+                    else if (err.code === 'auth/invalid-email') msg += 'Format email salah.';
+                    else if (err.code === 'auth/weak-password') msg += 'Password terlalu lemah.';
+                    else if (err.code === 'auth/operation-not-allowed') msg += 'Email/Password belum diaktifkan di Firebase Console!';
+                    else msg += err.message;
+                    errorEl.textContent = msg;
+                    registerBtn.disabled = false;
+                    registerBtn.textContent = 'Daftar';
+                });
+        });
+        passwordInput.addEventListener('keypress', e => { if (e.key === 'Enter') registerBtn.click(); });
+    });
+</script>
+</body>
+</html>
